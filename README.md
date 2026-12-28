@@ -141,3 +141,42 @@ kubectl delete namespace argocd
 | L'option Traefik `service.type` est refusée par la version actuelle du chart | Remplacée par `service.spec.type=ClusterIP` |
 | Le port 8080 était déjà utilisé | Argo CD exposé sur le port 8090 |
 | Le cluster était lent pendant le téléchargement des images : Pods en `Pending` | Attente de la fin des téléchargements, les Pods ont ensuite démarré |
+
+## Extension : déploiement sur Amazon EKS
+
+Le même travail est refait sur un cluster Amazon EKS (`devops-eks`, nœuds `t3.large`, région `us-east-1`).
+Les charts ne changent pas : seul un fichier de valeurs est ajouté pour AWS.
+
+| Élément | En local | Sur AWS |
+|---------|----------|---------|
+| Valeurs Helm | `values.yaml` | `values.yaml` + `values-eks.yaml` |
+| Traefik | `ClusterIP` + port-forward | `LoadBalancer` : adresse publique |
+| Nom d'hôte | `mern-app.local` (fichier `hosts`) | Aucun : l'Ingress accepte l'adresse du Load Balancer |
+| Applications Argo CD | Créées dans l'interface | Déclarées dans `argocd-eks.yaml` |
+
+```bash
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+helm upgrade --install traefik traefik/traefik -n traefik --create-namespace --set service.spec.type=LoadBalancer
+kubectl create namespace mern-app
+kubectl apply -f argocd-eks.yaml
+```
+
+Les trois applications sont synchronisées depuis GitHub :
+
+![Applications synchronisées](screenshots/eks/01-applications-synced.jpg)
+
+L'application répond sur l'adresse publique du Load Balancer, le client sur `/` et l'API sur `/api` :
+
+![Application](screenshots/eks/03-application.jpg)
+
+**Mise à jour continue** : le serveur a d'abord 3 répliques.
+
+![3 répliques](screenshots/eks/02-server-3-replicas.jpg)
+
+`replicaCount` passe de 3 à 5 dans `mern-charts/server/values-eks.yaml`, puis `git push`.
+Argo CD détecte le commit et ajoute les deux Pods, sans `kubectl` ni `helm` :
+
+![5 répliques](screenshots/eks/04-server-5-replicas.jpg)
+
+**Observation** : le même dépôt sert aux deux environnements. Git reste la source de vérité, en local comme sur AWS.
