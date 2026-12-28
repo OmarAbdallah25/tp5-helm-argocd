@@ -1,5 +1,5 @@
 # Réglages pour Amazon EKS (complètent values.yaml)
-replicaCount: 3
+replicaCount: 5
 
 # Pas de nom de domaine : Traefik accepte l'adresse du Load Balancer AWS
 ingress:
