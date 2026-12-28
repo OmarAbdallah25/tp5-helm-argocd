@@ -1,0 +1,10 @@
+# Réglages pour Amazon EKS (complètent values.yaml)
+replicaCount: 3
+
+# Pas de nom de domaine : Traefik accepte l'adresse du Load Balancer AWS
+ingress:
+  hosts:
+    - host: ""
+      paths:
+        - path: /api
+          pathType: Prefix
